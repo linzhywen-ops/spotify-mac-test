@@ -1,0 +1,40 @@
+name: Verify Spotify package
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - name: Download package
+        run: |
+          curl -fL --retry 3 -o spotify.zip "https://files.install.download/zh/download/29311"
+          ls -lh spotify.zip
+          shasum -a 256 spotify.zip
+          echo "d3623aa96dd548ff68f2f115af813c76f11e37eaf8b791d39d2b48a7c21fe5ba  spotify.zip" | shasum -a 256 -c -
+
+      - name: Unpack and inspect
+        run: |
+          unzip -q spotify.zip -d unpacked
+          APP=$(find unpacked -maxdepth 2 -name '*.app' -type d | head -1)
+          echo "APP=$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist"
+          BIN="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+          file "$BIN"
+          lipo -archs "$BIN"
+
+      - name: Verify signature
+        run: |
+          APP=$(find unpacked -maxdepth 2 -name '*.app' -type d | head -1)
+          codesign -dv --verbose=4 "$APP" 2>&1
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          spctl -a -vv "$APP" || true
+
+      - name: Check installer download target
+        run: |
+          APP=$(find unpacked -maxdepth 2 -name '*.app' -type d | head -1)
+          BIN="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+          strings "$BIN" | grep -iE 'scdn|spotify.*(dmg|tbz|zip)|upgrade' | head -40 || true
