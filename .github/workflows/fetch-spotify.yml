@@ -1,0 +1,18 @@
+name: Fetch Spotify tbz
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download from Internet Archive
+        run: |
+          curl -fL --retry 5 --retry-delay 15 -o spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz 'https://web.archive.org/web/20260131145810id_/https://upgrade.scdn.co/upgrade/client/osx-x86_64/spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz'
+          ls -lh spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz
+          sha256sum spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create spotify-1.2.66.447 spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz --repo ${{ github.repository }} --title 'Spotify 1.2.66.447 tbz' --notes 'Archived original file' || gh release upload spotify-1.2.66.447 spotify-autoupdate-1.2.66.447.g4e37e896-538.tbz --repo ${{ github.repository }} --clobber
